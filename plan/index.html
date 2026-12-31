@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aberdeen Capital Budget Planning</title>
+<meta name="claude:search" content="A long-term capital budget planning tool for water, sewer and road assets that starts empty, ready for real data. You load asset layers exported from ArcGIS, enter each service&#39;s finances, and switch on funding sources such as revolving fund loans, bonds, state and federal grants, connection fees and developer payments, then see a 30-year renewal forecast, reserves, bills and affordability. Looks like a municipal capital planning dashboard with stacked bar charts and a schematic asset map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1620);--ink:light-dark(#0d1b26,#e6edf2);--mute:light-dark(#4f6070,#9fb1c0);--line:light-dark(#dde4ea,#223647);--alt:light-dark(#eef3f6,#0f202d);--card:light-dark(#ffffff,#132634);--deep:light-dark(#0b3a5b,#062a44);--acc:#ff6a13;--water:light-dark(#1f6fc4,#5aa7f0);--sewer:light-dark(#2f8a50,#5cc184);--roads:light-dark(#8a7a68,#b8a793);--c1:#2f9e6e;--c2:#8cc152;--c3:#e9b824;--c4:#ef7a22;--c5:#c8262e;--cash:light-dark(#0b3a5b,#7cb8e8);--grant:light-dark(#a9bfd0,#4c6a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--alt)}
+h1{font-size:clamp(30px,4.2vw,48px);line-height:1.05;margin:.3em 0 .35em;font-weight:800;max-width:24ch;letter-spacing:-.01em}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;margin:0 0 .4em;font-weight:800}
+h3{font-size:18px;margin:1.4em 0 .5em;font-weight:700}
+p{margin:.4em 0 .8em;max-width:68ch}
+.small,.note{font-size:13px;color:var(--mute)}
+header.top{background:var(--deep);color:#fff;padding-bottom:28px}
+header.top .note{color:#c6d7e4}
+.bar{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;max-width:1240px;margin:0 auto}
+.brand{font-weight:800;font-size:18px}
+.links{display:flex;gap:4px 18px;overflow-x:auto;margin-left:auto}
+.links a{color:#fff;text-decoration:none;font-weight:600;padding:8px 0;flex:none;border-bottom:2px solid transparent}
+.links a:hover,.links a:focus-visible{border-color:var(--acc)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:2px;margin-top:22px;background:rgba(255,255,255,.18)}
+.kpis div{background:var(--deep);padding:12px 16px 12px 0}
+.kpis b{display:block;font-size:clamp(26px,3vw,36px);line-height:1.1;font-weight:800}
+.kpis span{font-size:14px;color:#c6d7e4}
+.kpis .hot b{color:#ffb07f}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;margin-top:12px}
+@media(max-width:860px){.mapgrid{grid-template-columns:minmax(0,1fr)}}
+.mapbox{position:relative;background:var(--alt);border-radius:10px;overflow:hidden}
+#map{display:block;width:100%;height:clamp(340px,52vh,520px);cursor:grab;touch-action:pan-y}
+#map path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round}
+#map .R{stroke-width:9px;opacity:.5}
+#map .W,#map .S{stroke-width:2.6px}
+#map circle{stroke:var(--bg);stroke-width:2px;vector-effect:non-scaling-stroke}
+#map .sel{stroke:var(--acc)!important;stroke-width:7px!important;opacity:1}
+#map circle.sel{fill:var(--acc)!important}
+#map .off{display:none}
+.mapbtn{position:absolute;top:10px;right:10px;display:flex;gap:6px}
+.mapbtn button{min-width:44px}
+.mapbox .small{position:absolute;left:12px;bottom:6px;margin:0;background:color-mix(in srgb,var(--alt) 85%,transparent);padding:2px 6px;border-radius:4px}
+button,select,input[type=number],input[type=search],input[type=text],textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--mute)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#111}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.side{display:flex;flex-direction:column;gap:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:22px;padding:8px 14px;min-height:44px;background:var(--card);cursor:pointer;font-weight:600}
+.chips i{width:12px;height:12px;border-radius:3px;display:inline-block}
+label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px}
+.dist .r{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.dist .t{height:14px;background:var(--line);border-radius:3px;overflow:hidden}
+.dist .t i{display:block;height:100%}
+.dist .v{text-align:right;font-variant-numeric:tabular-nums}
+.selbox{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14px}
+.selbox dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:6px 0 0}
+.selbox dt{color:var(--mute)}.selbox dd{margin:0;font-weight:600}
+.tbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 10px}
+.tbar input{flex:1 1 220px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:700;color:var(--mute);border-bottom:2px solid var(--line);padding:8px 10px;white-space:nowrap}
+th[data-s]{cursor:pointer}
+td{border-bottom:1px solid var(--line);padding:7px 10px}
+td.n,th.n{text-align:right}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+.pager{display:flex;gap:12px;align-items:center;justify-content:flex-end;margin-top:10px}
+.two{display:grid;grid-template-columns:330px minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.ctl{margin:14px 0}
+.ctl label{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}
+.ctl output{font-weight:700;color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px;margin:2px 0 0}
+.num{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:10px 0}
+.num input{width:100%}
+details{margin:14px 0}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:16px;margin-bottom:10px}
+.figs b{display:block;font-size:clamp(24px,2.6vw,32px);font-weight:800;line-height:1.1}
+.figs span{font-size:14px;color:var(--mute)}
+.figs .hl b{color:var(--acc)}
+svg.ch{display:block;width:100%;overflow:visible}
+svg.ch .gl{stroke:var(--line)}svg.ch .z{stroke:var(--mute)}
+svg.ch .ax{fill:var(--mute);font-size:12px}
+svg.ch .hv{stroke:var(--ink);stroke-width:1;opacity:0}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:6px 0 0}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.key i.l{height:3px;vertical-align:3px;width:16px}
+.key i.d{height:0;border-top:3px dashed var(--mute);background:none!important;vertical-align:3px;width:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fundhead{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.status{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.status span{border-radius:20px;padding:6px 12px;font-size:14px;font-weight:600;background:var(--alt);border:1px solid var(--line)}
+.status .ok::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c1);margin-right:7px}
+.status .bad::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c5);margin-right:7px}
+.solve{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:16px 0}
+.solve p{margin:0 0 8px;font-size:15px}
+.ub .r{display:grid;grid-template-columns:9em minmax(0,1fr) 6em;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.ub .t{height:22px;background:var(--line);border-radius:4px;overflow:hidden}
+.ub .t i{display:block;height:100%;background:var(--water)}
+.ub .v{text-align:right;font-weight:700}
+pre{background:var(--alt);border-radius:8px;padding:12px;font-size:13px;overflow-x:auto}
+code{overflow-wrap:anywhere}
+textarea{width:100%;min-height:140px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.fm{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+.fm input{width:100%}
+ol li{margin:.3em 0}
+footer{padding:24px max(5vw,16px);font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.18);display:none;max-width:260px}
+#tip b{display:block}
+#tip .tr{display:flex;justify-content:space-between;gap:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+.src{border-top:1px solid var(--line);padding:4px 0}
+.src .sp{display:none;padding:0 0 10px 30px}
+.src.on .sp{display:block}
+.tg{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:700;cursor:pointer}
+.tg input{width:20px;height:20px;accent-color:var(--acc);flex:none}
+.tg em{font-style:normal;font-weight:500;font-size:13px;color:var(--mute);margin-left:auto;text-align:right}
+h4{margin:20px 0 2px;font-size:15px;font-weight:800}
+.sp .num{margin:6px 0}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-weight:600;color:var(--mute)}
+.empty a{color:var(--ink)}
+.need{background:var(--card);border:1px dashed var(--mute);border-radius:10px;padding:12px 14px;margin:10px 0;font-size:15px}
+.fin{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 14px 10px;margin:12px 0}
+a{color:inherit}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top band">
+  <nav class="bar">
+    <span class="brand">Aberdeen Capital Budget Planning</span>
+    <div class="links"><a href="#assets">Assets</a><a href="#forecast">Forecast</a><a href="#funding">Funding</a><a href="#rates">Rates</a><a href="#data">Load data</a></div>
+  </nav>
+  <div class="wrap">
+    <h1 id="h1">Load your assets to build the renewal plan</h1>
+    <p class="note" id="h-note">This version starts empty. Load asset layers under Load data, then enter each service's finances under Funding.</p>
+    <div class="kpis">
+      <div><b id="k-val">—</b><span>Replacement value of all assets</span></div>
+      <div class="hot"><b id="k-back">—</b><span>Already past due for replacement</span></div>
+      <div><b id="k-30">—</b><span>30-year renewal need, inflated</span></div>
+      <div><b id="k-cap">—</b><span>Capital funded from rates and levies today, per year</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="assets" class="band">
+  <div class="wrap">
+    <h2>Asset inventory</h2>
+    <p>Water mains, sewer mains, roads and stations, read from ArcGIS layers with install year, material, condition and replacement cost.</p>
+    <div class="mapgrid">
+      <div class="mapbox">
+        <svg id="map" role="img" aria-label="Schematic map of loaded assets"></svg>
+        <div class="empty" id="mapempty"><span>No assets loaded yet. <a href="#data">Load your ArcGIS layers</a> to see them here.</span></div>
+        <div class="mapbtn"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zre">Reset</button></div>
+        <p class="small">Schematic view, no basemap. Drag to pan, scroll to zoom, click an asset.</p>
+      </div>
+      <aside class="side">
+        <div class="chips" id="layers"></div>
+        <label class="f">Colour by
+          <select id="mode" data-k="g.mode"><option value="cond">Condition</option><option value="due">Replacement due</option><option value="sys">System</option></select>
+        </label>
+        <div class="dist" id="dist"></div>
+        <div class="selbox" id="sel">Click a pipe, road or station on the map to see its record.</div>
+      </aside>
+    </div>
+    <div class="tbar">
+      <input id="q" type="search" placeholder="Search ID, material, zone" aria-label="Search assets">
+      <select id="fsys" aria-label="System"><option value="">All systems</option><option>Water</option><option>Sewer</option><option>Roads</option></select>
+      <select id="fcond" aria-label="Condition"><option value="">All conditions</option><option value="1">Very good</option><option value="2">Good</option><option value="3">Fair</option><option value="4">Poor</option><option value="5">Very poor</option></select>
+      <span id="tcount" class="small"></span>
+    </div>
+    <div class="tw"><table id="tbl" class="stack"><thead><tr>
+      <th data-s="id">Asset ID</th><th data-s="type">Type</th><th data-s="mat">Material</th><th data-s="size" class="n">Size</th><th data-s="yr" class="n">Installed</th><th data-s="cond">Condition</th><th data-s="len" class="n">Length (m)</th><th data-s="cost" class="n">Replacement cost</th><th data-s="due" class="n">Due</th>
+    </tr></thead><tbody></tbody></table></div>
+    <div class="pager"><button id="pp">Previous</button><span id="pg" class="small"></span><button id="pn">Next</button></div>
+  </div>
+</section>
+
+<section id="forecast" class="band alt">
+  <div class="wrap two">
+    <div>
+      <h2>30-year renewal forecast</h2>
+      <p>Each asset is replaced when its useful life runs out, sooner when its condition is poor or very poor. Assets already past due are spread over the catch-up period, and renewed assets come round again when their new life ends.</p>
+      <div id="ctl-forecast"></div>
+      <div class="chips"><label><input type="checkbox" id="real" data-k="g.real"> Show in today's dollars</label></div>
+      <p class="small">Starting settings are common planning assumptions, not Aberdeen figures. Change them to match your own.</p>
+    </div>
+    <div>
+      <div class="figs" id="ffigs"></div>
+      <svg id="ch-fc" class="ch" role="img" aria-label="Yearly renewal cost by system"></svg>
+      <div class="key"><span><i style="background:var(--water)"></i>Water</span><span><i style="background:var(--sewer)"></i>Sewer</span><span><i style="background:var(--roads)"></i>Roads</span><span><i class="l" style="background:var(--acc)"></i>Capital funded today</span></div>
+      <h3>By decade</h3>
+      <div class="dist" id="decades"></div>
+    </div>
+  </div>
+</section>
+
+<section id="funding" class="band">
+  <div class="wrap">
+    <div class="fundhead">
+      <h2 style="margin:0">Funding plan</h2>
+      <div class="tabs" role="tablist" id="ftabs"></div>
+    </div>
+    <div class="two">
+      <div>
+        <div class="fin"><h4 id="fin-h">Finances</h4><div class="num" id="ctl-base"></div></div>
+        <div id="ctl-funding"></div>
+        <div class="solve"><p id="solve-msg"></p><button id="solve" class="pri">Apply this increase</button></div>
+        <h3>Funding sources</h3>
+        <p class="small">Switch on the sources this service can use and enter your amounts. A source left blank adds nothing. MDE applications for revolving loans and Maryland grants are due January 31, 2027 (<a href="https://mde.maryland.gov/programs/water/wqfa/pages/index.aspx">MDE water financing</a>).</p>
+        <div id="src"></div>
+        <details><summary>Economy and household income</summary><div class="num" id="ctl-econ"></div></details>
+        <div class="row"><button id="undo">Undo</button><button id="reset">Clear all inputs</button></div>
+      </div>
+      <div>
+        <div class="status" id="status"></div>
+        <h3 id="fund-h">How capital is paid for, and the reserve it leaves</h3>
+        <svg id="ch-fund" class="ch" role="img" aria-label="Capital funding sources and reserve balance by year"></svg>
+        <div class="key"><span><i style="background:var(--cash)"></i>Rates and reserves</span><span><i style="background:var(--sewer)"></i>Development money</span><span><i style="background:var(--grant)"></i>Grants</span><span><i style="background:var(--acc)"></i>Loans and bonds</span><span><i class="l" style="background:var(--ink)"></i>Reserve balance</span><span><i class="d"></i>Minimum reserve</span></div>
+        <h3>Where 30 years of capital comes from</h3>
+        <div class="dist" id="srcsum"></div>
+        <h3>Key years</h3>
+        <div class="tw"><table id="ftbl" class="stack"></table></div>
+        <h3>Compare scenarios</h3>
+        <div class="row"><input id="sname" type="text" placeholder="Scenario name" aria-label="Scenario name" style="flex:1 1 200px"><button id="save">Save scenario</button></div>
+        <div class="tw" style="margin-top:10px"><table id="stbl" class="stack"></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="rates" class="band alt">
+  <div class="wrap two">
+    <div>
+      <h2>Rates and affordability</h2>
+      <p id="rate-intro"></p>
+      <div class="num" id="ctl-rates"></div>
+      <div id="ctl-afford"></div>
+      <label class="f">Income measure
+        <select id="basis" data-k="g.basis"><option value="mhi">Median household income</option><option value="low">Lower-income household</option></select>
+      </label>
+    </div>
+    <div>
+      <h3 id="rt-h" style="margin-top:0"></h3>
+      <div class="tw"><table id="rtbl" class="stack"></table></div>
+      <div id="ub-wrap"><h3 id="ub-h"></h3><div class="ub" id="ub"></div></div>
+      <h3>Household cost of water, sewer and roads as a share of income</h3>
+      <svg id="ch-aff" class="ch" role="img" aria-label="Household cost as a share of income by year"></svg>
+      <div class="key"><span><i style="background:var(--water)"></i>Water</span><span><i style="background:var(--sewer)"></i>Sewer</span><span><i style="background:var(--roads)"></i>Roads levy</span><span><i class="d"></i>Affordability benchmark</span></div>
+      <p class="small" id="aff-note"></p>
+    </div>
+  </div>
+</section>
+
+<section id="data" class="band">
+  <div class="wrap">
+    <h2>Load your ArcGIS data</h2>
+    <p>The app reads assets in the same shape as an ArcGIS feature layer query. Load water, sewer and road layers one after another.</p>
+    <ol>
+      <li>From ArcGIS Online, open each layer's REST endpoint and run the query below, or in ArcGIS Pro run <b>Features To JSON</b> (Esri JSON or GeoJSON, in WGS84).</li>
+      <li>Tell the app which of your fields hold the install year, material, condition and so on.</li>
+      <li>Paste the JSON and load it. Missing lengths, lives and conditions are worked out from geometry, material and age. Assets with no replacement cost count as zero until you add one.</li>
+    </ol>
+    <div class="row"><button id="copy">Copy query URL</button><span id="copied" class="small"></span></div>
+    <pre><code id="qurl"></code></pre>
+    <h3>Field names in your layer</h3>
+    <div class="fm" id="fm"></div>
+    <label class="f" for="paste">Paste Esri JSON or GeoJSON</label>
+    <textarea id="paste" placeholder='{"features":[{"attributes":{...},"geometry":{"paths":[...]}}]}'></textarea>
+    <div class="row" style="margin-top:10px"><button id="load-add" class="pri">Add to inventory</button><button id="load-new">Replace inventory</button><button id="load-clear">Clear inventory</button><span id="lmsg" class="small"></span></div>
+    <details><summary>Record format</summary><pre><code id="rec"></code></pre></details>
+    <p class="small">Data you load stays in this browser only. Hosted on your own web server or inside ArcGIS Experience Builder, the same loader can query the layer URL live.</p>
+  </div>
+</section>
+
+<footer>Aberdeen Capital Budget Planning. Results depend on the assets and figures you enter. Program limits shown with funding sources come from the linked state and local sources; check current terms before applying.</footer>
+<div id="tip"></div>
+
+<script>
+{
+const Y0=new Date().getFullYear(),N=30,YEARS=Array.from({length:N},(_,i)=>Y0+1+i);
+const SYS=['Water','Sewer','Roads'];
+const SC={Water:'var(--water)',Sewer:'var(--sewer)',Roads:'var(--roads)'};
+const CN=['','Very good','Good','Fair','Poor','Very poor'];
+const CC=['','var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)'];
+const LIFE={'cast iron':80,'asbestos cement':70,'ductile iron':100,'pvc':90,'hdpe':90,'vitrified clay':85,'concrete':75,'asphalt':25,'concrete pavement':40};
+const n0=v=>+v||0;
+
+/* ---------- Funding sources ----------
+   k: grant (share of capital, optional yearly cap) · loan (share of capital, rate, term)
+      dev (growth money: yearly amount, share usable for renewals) · rev (yearly revenue) · hur (state road money with the 2028 drop) */
+const MDE='https://mde.maryland.gov/programs/water/wqfa/pages/index.aspx',CHART='https://mde.maryland.gov/programs/water/WQFA/Documents/WQ%20Subsidy%20Chart-FFY24-FINAL.pdf',APFO='https://planning.maryland.gov/Pages/OurWork/PBP/local-gov-plng/Adequate-Public-Facilities-Ordinances.aspx',CODE='https://ecode360.com/14368803';
+const SRC=[
+ {id:'conn',grp:'Raised by the city',n:'Connection fees',k:'dev',svc:['Water','Sewer'],note:'Paid by new homes and businesses, mostly for added capacity. In Aberdeen 35% of the sewer connection fee goes to reducing inflow and infiltration, which can count as renewal work.',url:CODE},
+ {id:'apfo',grp:'Raised by the city',n:'APFO developer payments',k:'dev',svc:['Water','Sewer','Roads'],note:'Adequate Public Facilities Ordinance payments so facilities can handle new development. Growth money, not for routine replacement, and hard to predict.',url:APFO},
+ {id:'storm',grp:'Raised by the city',n:'Stormwater fee, road drainage share',k:'rev',svc:['Roads'],note:'The part of a stormwater fee used for drainage in road projects.'},
+ {id:'srf',grp:'Loans',n:'MDE Revolving Loan Fund',k:'loan',svc:['Water','Sewer'],max:100,note:'Maryland State Revolving Fund loans for water and sewer, up to 100% of cost.',url:MDE},
+ {id:'wifia',grp:'Loans',n:'WIFIA loan',k:'loan',svc:['Water','Sewer'],max:100,note:'Federal loans for large water and sewer projects. Eligibility for Aberdeen has not been checked.'},
+ {id:'bond',grp:'Loans',n:'Municipal bonds',k:'loan',svc:['Water','Sewer','Roads'],max:100,note:'The city’s own borrowing, repaid from rates or taxes.'},
+ {id:'usda',grp:'Grants',n:'USDA Rural Development',k:'grant',svc:['Water','Sewer'],max:100,note:'Loans and grants for smaller towns. Eligibility for Aberdeen has not been checked.'},
+ {id:'cdbg',grp:'Grants',n:'Community Development Block Grant',k:'grant',svc:['Water','Sewer','Roads'],max:100,note:'Through Harford County, for work that serves lower-income areas.'},
+ {id:'state',grp:'Grants',n:'Other state grants',k:'grant',svc:['Water','Sewer','Roads'],max:100},
+ {id:'fedroad',grp:'Grants',n:'Federal road grants',k:'grant',svc:['Roads'],max:100},
+ {id:'brf',grp:'Maryland programs',n:'Bay Restoration Fund',k:'grant',svc:['Sewer'],max:87.5,note:'Up to 87.5% of the cost of fixing existing sewer systems.',url:CHART},
+ {id:'sag',grp:'Maryland programs',n:'Supplemental Assistance Grant',k:'grant',dis:1,svc:['Sewer'],max:50,capMax:1.5e6,note:'Up to $1.5 million. Aberdeen counts as a large system, so it qualifies only if it meets the state’s disadvantaged test, and then for 25% to 50% of cost. The model applies the limit to each year.',url:CHART},
+ {id:'wsg',grp:'Maryland programs',n:'Water Supply Grant',k:'grant',svc:['Water'],max:100,note:'State grant for drinking water projects.',url:MDE},
+ {id:'hur',grp:'Maryland programs',n:'Highway User Revenue',k:'hur',svc:['Roads'],note:'State-shared road money. The statewide total is expected to drop from $429 million in 2027 to $334 million in 2028, so the model cuts the 2028 amount by the same share.'}
+];
+const srcDef=f=>Object.fromEntries(SRC.filter(x=>x.svc.includes(f)).map(x=>[x.id,{on:0,pct:null,cap:null,rate:null,term:null,amt:null,use:null,g:null,dis:0}]));
+const KIND={grant:'Grant',loan:'Loan',dev:'Growth money',rev:'Revenue',hur:'Revenue'};
+
+/* ---------- Data source ----------
+   Assets come in as ArcGIS feature JSON: {features:[{attributes:{...},geometry:{paths|x,y}}]}.
+   Where outside requests are allowed, fetch LAYER_URL + '/query?where=1%3D1&outFields=*&outSR=4326&f=json'
+   and pass json.features to norm(). */
+const LAYER_URL='https://services.arcgis.com/YOUR_ORG_ID/arcgis/rest/services/YOUR_LAYER/FeatureServer/0';
+const FIELDS={id:'ASSETID',system:'SYSTEM',type:'ASSET_TYPE',material:'MATERIAL',size:'SIZE',year:'INSTALL_YEAR',condition:'CONDITION',length:'LENGTH_M',cost:'REPL_COST',zone:'ZONE',life:'USEFUL_LIFE'};
+const FL={id:'Asset ID',system:'System',type:'Asset type',material:'Material',size:'Diameter or width',year:'Install year',condition:'Condition (1 to 5)',length:'Length (m)',cost:'Replacement cost',zone:'Zone',life:'Useful life (yrs)'};
+const glen=g=>{let L=0;for(const p of g.paths||[])for(let i=1;i<p.length;i++){const k=Math.cos(p[i][1]*Math.PI/180);L+=Math.hypot((p[i][0]-p[i-1][0])*k*111320,(p[i][1]-p[i-1][1])*110540)}return L};
+
+function norm(f){
+  const at={};for(const k in f.attributes||{})at[k.toLowerCase()]=f.attributes[k];
+  const get=k=>{const n=S.fm[k];if(!n)return undefined;const v=at[String(n).toLowerCase()];return v===''||v==null?undefined:v};
+  let g=f.geometry;if(!g)return null;
+  const mx=p=>Math.abs(p[0])>180?[p[0]/6378137*180/Math.PI,(2*Math.atan(Math.exp(p[1]/6378137))-Math.PI/2)*180/Math.PI]:p;
+  if(g.paths)g={paths:g.paths.map(p=>p.map(mx))};else if(g.x!=null){const q=mx([g.x,g.y]);g={x:q[0],y:q[1]}}else return null;
+  const type=String(get('type')??''),sr=String(get('system')??type);
+  const sys=/sew|sanit|storm|waste|lift/i.test(sr)?'Sewer':/road|street|pave|lane|avenue/i.test(sr)?'Roads':'Water';
+  const mat=String(get('material')??'Unknown');
+  let yr=+get('year');if(yr>3000)yr=new Date(yr).getFullYear();const noYr=!(yr>1850&&yr<=Y0);if(noYr)yr=Y0-40;
+  const life=+get('life')||LIFE[mat.toLowerCase()]||(/pump/i.test(type)?40:/lift/i.test(type)?35:{Water:80,Sewer:80,Roads:25}[sys]);
+  const len=+get('length')||(g.paths?glen(g):0),size=+get('size')||0,cost=+get('cost')||0;
+  let cond=Math.round(+get('condition'));if(!(cond>=1&&cond<=5))cond=Math.max(1,Math.min(5,Math.round(1+(Y0-yr)/life*4)));
+  const nl=/pump/i.test(type)?40:/lift/i.test(type)?35:sys==='Roads'?(/concrete/i.test(mat)?40:25):90;
+  const id=String(get('id')??f.attributes?.OBJECTID??'');let hh=2166136261;for(const c of id+yr)hh=Math.imul(hh^c.charCodeAt(0),16777619);
+  return {j:(hh>>>0)/4294967296,id,sys,type:type||sys,mat,size,yr,noYr,cond,len,cost,zone:String(get('zone')??''),life,nl,g,pt:!g.paths};
+}
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const M=v=>{const a=Math.abs(v),s=v<0?'−':'';return a>=1e9?s+'$'+(a/1e9).toFixed(2)+'B':a>=1e6?s+'$'+(a/1e6).toFixed(a>=1e8?0:1)+'M':a>=1e3?s+'$'+Math.round(a/1e3)+'K':s+'$'+Math.round(a)};
+const D=v=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const D0=v=>'$'+Math.round(v).toLocaleString('en-US');
+const pc=(v,d=1)=>v.toFixed(d)+'%';
+
+const FIN=()=>({rev:null,om:null,reserve:null,cust:null,res:null,debt0:null,debtEnd:null,r1:0,r2:0,days:90,fixed:null,use:null});
+const DEF=()=>({v:2,
+  g:{lf:100,infl:3.5,cu:10,real:false,growth:0,omInfl:2.5,earn:2,mhi:null,low:null,incG:2.5,bench:4.5,basis:'mhi',fund:'Water',mode:'cond',lay:{Water:true,Sewer:true,Roads:true}},
+  f:Object.fromEntries(SYS.map(s=>[s,{...FIN(),src:srcDef(s)}])),
+  fm:{...FIELDS},saved:[]});
+let S=DEF(),A=[],FC=null,SIMS={},hist=[],last='',sel=-1,page=0,sort={k:'cond',d:-1},built='';
+const KEY='aberdeen-plan-v2',DKEY='aberdeen-plan-v2-data';
+
+const CTL={
+  forecast:[['lf','g','Useful life',70,130,5,v=>v+'% of standard'],['infl','g','Construction cost inflation',0,8,.25,v=>pc(v,2)+' a year'],['cu','g','Clear the overdue backlog over',1,15,1,v=>v+(v>1?' years':' year')]],
+  funding:[['r1','f','Rate or levy increase, years 1 to 5',0,20,.25,v=>pc(v,2)+' a year'],['r2','f','Rate or levy increase, years 6 to 30',0,10,.25,v=>pc(v,2)+' a year'],['days','f','Minimum reserve',0,365,15,v=>v+' days of operating cost']],
+  afford:[['bench','g','Affordability benchmark, all three services',1,8,.5,v=>pc(v)+' of income']]
+};
+const NUM={base:[['rev','f','Rate or levy revenue this year ($)'],['om','f','Operating cost this year ($)'],['reserve','f','Reserve balance ($)'],['debt0','f','Existing debt payments a year ($)'],['debtEnd','f','Existing debt paid off in (year)'],['cust','f','Households served'],['res','f','Share of revenue from households (%)']],
+  econ:[['growth','g','Customer growth (%/yr)'],['omInfl','g','Operating cost inflation (%/yr)'],['earn','g','Interest on reserves (%)'],['incG','g','Income growth (%/yr)'],['mhi','g','Median household income ($)'],['low','g','Lower-income household income ($)']],
+  rates:[['fixed','f','Fixed monthly charge, share of bill (%)'],['use','f','Typical household use (m³ a month)']]};
+
+const obj=sc=>sc==='g'?S.g:S.f[S.g.fund];
+function ctlHTML(list){return list.map(([k,sc,l,a,b,st])=>`<div class="ctl"><label for="c-${k}"><span>${l}</span><output id="o-${k}"></output></label><input type="range" id="c-${k}" data-k="${sc}.${k}" min="${a}" max="${b}" step="${st}"></div>`).join('')}
+function numHTML(list){return list.map(([k,sc,l])=>`<label class="f" for="c-${k}">${l}<input type="number" id="c-${k}" data-k="${sc}.${k}" step="any" min="0"></label>`).join('')}
+
+function srcHTML(f){
+  const grps=[...new Set(SRC.map(x=>x.grp))],nm=(x,p,l,extra='')=>`<label class="f" for="s-${x.id}-${p}">${l}<input type="number" id="s-${x.id}-${p}" data-s="${x.id}.${p}" step="any" min="0"${extra}></label>`;
+  return grps.map(g=>{const L=SRC.filter(x=>x.grp===g&&x.svc.includes(f));if(!L.length)return '';
+    return `<h4>${g}</h4>`+L.map(x=>{let p='';
+      if(x.k==='grant')p=nm(x,'pct',`Share of capital (%), up to ${x.max}`,` max="${x.max}"`)+nm(x,'cap',x.capMax?'Most per year ($), up to 1,500,000':'Most per year ($), blank for no limit',x.capMax?` max="${x.capMax}"`:'');
+      else if(x.k==='loan')p=nm(x,'pct','Share of capital (%)',' max="100"')+nm(x,'rate','Interest rate (%)')+nm(x,'term','Term (years)');
+      else if(x.k==='dev')p=nm(x,'amt','Expected per year ($)')+nm(x,'use','Share usable for renewals (%)',' max="100"');
+      else p=nm(x,'amt',x.k==='hur'?Y0+1+' amount ($)':'Amount per year ($)')+nm(x,'g','Growth after that (%/yr)');
+      const dis=x.dis?`<label class="tg" style="font-weight:600"><input type="checkbox" data-s="${x.id}.dis"> Meets the state’s disadvantaged test</label>`:'';
+      return `<div class="src" id="src-${x.id}"><label class="tg"><input type="checkbox" data-s="${x.id}.on"><span>${x.n}</span><em>${KIND[x.k]}</em></label><div class="sp"><div class="num">${p}</div>${dis}<p class="small">${x.note||''}${x.url?` <a href="${x.url}">Source</a>`:''}</p></div></div>`}).join('')}).join('');
+}
+function syncSrc(){
+  const f=S.g.fund;if(built!==f){$('src').innerHTML=srcHTML(f);built=f}
+  const s=S.f[f].src;
+  document.querySelectorAll('[data-s]').forEach(e=>{const [id,p]=e.dataset.s.split('.'),v=s[id]?.[p];if(e.type==='checkbox')e.checked=!!v;else if(document.activeElement!==e)e.value=v??''});
+  for(const id in s){const el=$('src-'+id);if(el)el.classList.toggle('on',!!s[id].on)}
+}
+function sync(){
+  document.querySelectorAll('[data-k]').forEach(e=>{const [sc,k]=e.dataset.k.split('.'),v=obj(sc)[k];if(e.type==='checkbox')e.checked=!!v;else if(document.activeElement!==e||e.type!=='number')e.value=v??''});
+  for(const l of Object.values(CTL))for(const [k,sc,,,,,f] of l){const o=$('o-'+k);if(o)o.textContent=f(obj(sc)[k])}
+  $('layers').querySelectorAll('input').forEach(i=>i.checked=S.g.lay[i.value]);
+  $('ftabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.f===S.g.fund));
+  document.querySelectorAll('[data-fm]').forEach(e=>e.value=S.fm[e.dataset.fm]||'');
+  $('fin-h').textContent=S.g.fund+' finances';
+  syncSrc();
+}
+
+/* ---------- Forecast ---------- */
+function forecast(){
+  const lf=S.g.lf/100,inf=S.g.infl/100,cu=S.g.cu,z=()=>Array(N).fill(0);
+  const real={},nom={},back={},val={};
+  for(const s of SYS){real[s]=z();nom[s]=z();back[s]=0;val[s]=0}
+  const add=(s,i,c)=>{if(i<0||i>=N)return;real[s][i]+=c;nom[s][i]+=c*(1+inf)**(i+1)};
+  for(const a of A){
+    val[a.sys]+=a.cost;
+    let rem=a.yr+a.life*lf*(.85+.3*a.j)-Y0;
+    if(a.cond>=5)rem=Math.min(rem,1+a.j*4);else if(a.cond===4)rem=Math.min(rem,3+a.j*12);
+    const step=Math.max(5,Math.round(a.nl*lf));let y;
+    if(rem<=0){back[a.sys]+=a.cost;for(let k=0;k<cu;k++)add(a.sys,k,a.cost/cu);a.due=0;y=Y0+1+Math.floor(a.j*cu)+step}
+    else{y=Y0+Math.max(1,Math.round(rem));a.due=y}
+    for(;y<=Y0+N;y+=step)add(a.sys,y-Y0-1,a.cost);
+  }
+  return {real,nom,back,val};
+}
+
+/* ---------- Funding model ---------- */
+const hasFin=p=>n0(p.rev)>0;
+function sim(f,p,capex){
+  const g=S.g,gr=n0(g.growth)/100,src=p.src||{},on=SRC.filter(x=>x.svc.includes(f)&&src[x.id]?.on).map(x=>[x,src[x.id]]);
+  let rev=n0(p.rev),om=n0(p.om),R=n0(p.reserve),cust=n0(p.cust);
+  const loans=[],rows=[],tot={cash:0},devb={};
+  for(let i=0;i<N;i++){
+    const y=YEARS[i],inc=n0(i<5?p.r1:p.r2)/100;
+    rev*=(1+inc)*(1+gr);om*=(1+n0(g.omInfl)/100)*(1+gr);cust*=1+gr;
+    const cap=capex[i];let rem=cap,grant=0,borrow=0,dev=0,other=0;const by={};
+    for(const [x,v] of on){
+      if(x.k==='rev')by[x.id]=n0(v.amt)*(1+n0(v.g)/100)**i;
+      else if(x.k==='hur')by[x.id]=n0(v.amt)*(i>=1&&y>=2028?334/429:1)*(1+n0(v.g)/100)**Math.max(0,i-1);
+      if(by[x.id])other+=by[x.id];
+    }
+    for(const [x,v] of on)if(x.k==='grant'&&!(x.dis&&!v.dis)){let a=cap*Math.min(n0(v.pct),x.max)/100;const c=Math.min(n0(v.cap)||Infinity,x.capMax||Infinity);a=Math.min(a,c,rem);rem-=a;grant+=a;by[x.id]=a}
+    for(const [x,v] of on)if(x.k==='dev'){devb[x.id]=(devb[x.id]||0)+n0(v.amt)*(1+gr)**i*Math.min(n0(v.use),100)/100;const a=Math.min(devb[x.id],rem);devb[x.id]-=a;rem-=a;dev+=a;by[x.id]=a}
+    for(const [x,v] of on)if(x.k==='loan'){const a=Math.min(cap*Math.min(n0(v.pct),100)/100,rem);rem-=a;borrow+=a;by[x.id]=a;const r=n0(v.rate)/100,T=Math.max(1,Math.round(n0(v.term)||20));if(a>0)loans.push({y,p:a,r,T,pay:r?a*r/(1-(1+r)**-T):a/T})}
+    const cash=rem;
+    let ds=y<=n0(p.debtEnd)?n0(p.debt0):0,out=0;
+    for(const L of loans){const k=y-L.y;if(k>=1&&k<=L.T)ds+=L.pay;const kk=Math.min(Math.max(k,0),L.T);out+=L.r?L.p*(1+L.r)**kk-L.pay*((1+L.r)**kk-1)/L.r:L.p*(1-kk/L.T)}
+    R=R+Math.max(R,0)*n0(g.earn)/100+rev+other-om-ds-cash;
+    const target=om*n0(p.days)/365,dscr=ds>0?(rev+other-om)/ds:Infinity,res=cust>0?rev*n0(p.res)/100/cust:0;
+    for(const k in by)tot[k]=(tot[k]||0)+by[k];tot.cash+=cash;
+    rows.push({y,inc,rev,other,om,ds,cap,grant,borrow,dev,cash,R,target,dscr,out,cust,res,bill:res/12});
+  }
+  rows.tot=tot;return rows;
+}
+const ok=rows=>rows.every((r,i)=>i<2||(r.R>=r.target&&r.dscr>=1.25));
+function solve(f){
+  const p=S.f[f],cap=FC.nom[f];if(!hasFin(p))return null;let lo=0,hi=30;
+  if(!ok(sim(f,{...p,r1:hi},cap)))return null;
+  for(let k=0;k<28;k++){const m=(lo+hi)/2;ok(sim(f,{...p,r1:m},cap))?hi=m:lo=m}
+  return Math.ceil(hi*4)/4;
+}
+
+/* ---------- Charts ---------- */
+const nice=(lo,hi,n=5)=>{if(hi-lo<1e-9)hi=lo+1;const raw=(hi-lo)/n,p=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(x=>x*p).find(x=>x>=raw);const a=Math.floor(lo/st)*st,b=Math.ceil(hi/st)*st,t=[];for(let v=a;v<=b+st/2;v+=st)t.push(+v.toFixed(10));return t};
+const tip=$('tip');
+function showTip(e,h){tip.innerHTML=h;tip.style.display='block';const w=tip.offsetWidth,ht=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+ht>innerHeight-8)y=e.clientY-ht-14;tip.style.left=x+'px';tip.style.top=y+'px'}
+const hideTip=()=>tip.style.display='none';
+function chart(el,o){
+  el._o=o;const W=el.clientWidth;if(!W)return;el._w=W;
+  const H=o.h||300,m={l:62,r:10,t:12,b:26},iw=W-m.l-m.r,ih=H-m.t-m.b,n=o.x.length;
+  let hi=0,lo=0;
+  for(let i=0;i<n;i++){let p=0,q=0;for(const s of o.st||[]){const v=s.v[i];v>=0?p+=v:q+=v}hi=Math.max(hi,p);lo=Math.min(lo,q)}
+  for(const l of o.ln||[])for(const v of l.v)if(isFinite(v)){hi=Math.max(hi,v);lo=Math.min(lo,v)}
+  const t=nice(lo,hi);lo=t[0];hi=t[t.length-1];
+  const X=i=>m.l+iw*(i+.5)/n,Y=v=>m.t+ih*(hi-v)/(hi-lo),bw=Math.max(2,iw/n*.72);
+  let h=t.map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" class="gl${Math.abs(v)<1e-9?' z':''}"></line><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end" class="ax">${o.f(v)}</text>`).join('');
+  o.x.forEach((yr,i)=>{
+    if(i%5===0||i===n-1)h+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle" class="ax">${yr}</text>`;
+    let p=0,q=0;for(const s of o.st||[]){const v=s.v[i];if(!v)continue;const b=v>=0?p:q,e=b+v;h+=`<rect x="${(X(i)-bw/2).toFixed(1)}" width="${bw.toFixed(1)}" y="${Y(Math.max(b,e)).toFixed(1)}" height="${Math.max(.5,Math.abs(Y(b)-Y(e))).toFixed(1)}" fill="${s.c}"></rect>`;v>=0?p=e:q=e}
+  });
+  for(const l of o.ln||[])h+=`<path d="${l.v.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" stroke="${l.c}" stroke-width="2.5"${l.d?' stroke-dasharray="6 5"':''}></path>`;
+  h+=`<line class="hv" x1="0" x2="0" y1="${m.t}" y2="${H-m.b}"></line>`;
+  el.setAttribute('viewBox',`0 0 ${W} ${H}`);el.setAttribute('height',H);el.innerHTML=h;
+  const hv=el.querySelector('.hv');
+  el.onpointermove=e=>{const r=el.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-m.l)/iw*n);if(i<0||i>=n){hideTip();hv.style.opacity=0;return}
+    hv.setAttribute('x1',X(i));hv.setAttribute('x2',X(i));hv.style.opacity=.35;
+    const tf=o.tf||o.f;showTip(e,`<b>${o.x[i]}</b>`+[...(o.st||[]),...(o.ln||[])].map(s=>`<div class="tr"><span>${s.n}</span><span>${tf(s.v[i])}</span></div>`).join('')+(o.extra?o.extra(i):''))};
+  el.onpointerleave=()=>{hideTip();hv.style.opacity=0};
+}
+
+/* ---------- Map ---------- */
+let V={k:1,x:0,y:0},drag=null;
+const dueC=d=>d===0?CC[5]:d-Y0<=5?CC[4]:d-Y0<=10?CC[3]:d-Y0<=20?CC[2]:CC[1];
+const colOf=a=>S.g.mode==='cond'?CC[a.cond]:S.g.mode==='due'?dueC(a.due):SC[a.sys];
+function buildMap(){
+  const svg=$('map'),W=svg.clientWidth,H=svg.clientHeight;$('mapempty').style.display=A.length?'none':'';
+  if(!W||!A.length){svg.innerHTML='';return}
+  svg._w=W;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  const each=(a,fn)=>a.pt?fn([a.g.x,a.g.y]):a.g.paths.forEach(p=>p.forEach(fn));
+  for(const a of A)each(a,([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+  const kx=Math.cos((y0+y1)/2*Math.PI/180),bw=Math.max((x1-x0)*kx,1e-6),bh=Math.max(y1-y0,1e-6),sc=Math.min((W-40)/bw,(H-50)/bh),ox=(W-bw*sc)/2,oy=(H-bh*sc)/2-8;
+  const P=([x,y])=>((x-x0)*kx*sc+ox).toFixed(1)+' '+((y1-y)*sc+oy).toFixed(1);
+  const ord={Roads:0,Sewer:1,Water:2};
+  const idx=A.map((a,i)=>i).sort((i,j)=>(A[i].pt-A[j].pt)||(ord[A[i].sys]-ord[A[j].sys]));
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML='<g id="mg">'+idx.map(i=>{const a=A[i];if(a.pt){const [cx,cy]=P([a.g.x,a.g.y]).split(' ');return `<circle data-i="${i}" cx="${cx}" cy="${cy}" r="7"></circle>`}
+    return `<path data-i="${i}" class="${a.sys[0]}" d="${a.g.paths.map(p=>'M'+p.map(P).join('L')).join('')}"></path>`}).join('')+'</g>';
+  view();recolor();
+}
+function view(){const g=$('mg');if(!g)return;g.setAttribute('transform',`translate(${V.x.toFixed(1)} ${V.y.toFixed(1)}) scale(${V.k})`);g.querySelectorAll('circle').forEach(c=>c.setAttribute('r',7/V.k));$('map').style.touchAction=V.k>1?'none':'pan-y'}
+function zoomAt(px,py,f){const k=Math.min(16,Math.max(1,V.k*f));V.x=px-(px-V.x)*k/V.k;V.y=py-(py-V.y)*k/V.k;V.k=k;if(k===1)V.x=V.y=0;view()}
+function recolor(){
+  const g=$('mg');if(!g)return;
+  g.querySelectorAll('[data-i]').forEach(e=>{const a=A[+e.dataset.i],c=colOf(a);if(a.pt)e.style.fill=c;else e.style.stroke=c;e.classList.toggle('off',!S.g.lay[a.sys]);e.classList.toggle('sel',+e.dataset.i===sel)});
+}
+function selHTML(){
+  if(sel<0||!A[sel])return A.length?'Click a pipe, road or station on the map to see its record.':'Asset records show here once assets are loaded.';
+  const a=A[sel],rows=[['System',a.sys],['Type',a.type],['Material',a.mat],[a.sys==='Roads'?'Width':'Diameter',a.size?(a.sys==='Roads'?a.size+' m':a.size+' mm'):'n/a'],['Installed',a.noYr?'Not recorded':a.yr],['Condition',a.cond+' · '+CN[a.cond]],['Useful life',Math.round(a.life*S.g.lf/100)+' years'],['Length',a.len?Math.round(a.len).toLocaleString()+' m':'n/a'],['Replacement cost',a.cost?D0(a.cost):'Not recorded'],['Replacement due',a.due===0?'Overdue':a.due],['Zone',a.zone||'n/a']];
+  return `<b>${esc(a.id)}</b><dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+}
+function dist(){
+  if(!A.length)return '';
+  const vis=A.filter(a=>S.g.lay[a.sys]);let cls;
+  if(S.g.mode==='cond')cls=[1,2,3,4,5].map(c=>[CN[c],CC[c],a=>a.cond===c]);
+  else if(S.g.mode==='due')cls=[['Overdue',CC[5],a=>a.due===0],['By '+(Y0+5),CC[4],a=>a.due>0&&a.due-Y0<=5],['By '+(Y0+10),CC[3],a=>a.due-Y0>5&&a.due-Y0<=10],['By '+(Y0+20),CC[2],a=>a.due-Y0>10&&a.due-Y0<=20],['Later',CC[1],a=>a.due-Y0>20]];
+  else cls=SYS.map(s=>[s,SC[s],a=>a.sys===s]);
+  const tot=vis.reduce((t,a)=>t+a.cost,0)||1;
+  return '<div class="small" style="margin-bottom:4px">Share of replacement value</div>'+cls.map(([l,c,f])=>{const v=vis.filter(f).reduce((t,a)=>t+a.cost,0);return `<div class="r"><span>${l}</span><span class="t"><i style="width:${(v/tot*100).toFixed(1)}%;background:${c}"></i></span><span class="v">${M(v)}</span></div>`}).join('');
+}
+
+/* ---------- Table ---------- */
+function rowsF(){
+  const q=$('q').value.trim().toLowerCase(),fs=$('fsys').value,fc=$('fcond').value;
+  let r=A.map((a,i)=>i).filter(i=>{const a=A[i];return(!fs||a.sys===fs)&&(!fc||a.cond===+fc)&&(!q||[a.id,a.mat,a.zone,a.type].join(' ').toLowerCase().includes(q))});
+  const k=sort.k;r.sort((i,j)=>{let x=A[i][k],y=A[j][k];if(k==='due'){x=x||1;y=y||1}return(x>y?1:x<y?-1:0)*sort.d});
+  return r;
+}
+function table(){
+  const r=rowsF(),PS=50,pages=Math.max(1,Math.ceil(r.length/PS));page=Math.min(page,pages-1);
+  $('tcount').textContent=A.length?r.length.toLocaleString()+' assets, '+M(r.reduce((t,i)=>t+A[i].cost,0)):'No assets loaded';
+  $('tbl').tBodies[0].innerHTML=r.slice(page*PS,page*PS+PS).map(i=>{const a=A[i];return `<tr data-i="${i}"><td><span class="dot" style="background:${SC[a.sys]}"></span>${esc(a.id)}</td><td>${esc(a.type)}</td><td>${esc(a.mat)}</td><td class="n">${a.size?esc(a.size):''}</td><td class="n">${a.noYr?'':a.yr}</td><td><span class="dot" style="background:${CC[a.cond]}"></span>${CN[a.cond]}</td><td class="n">${a.len?Math.round(a.len).toLocaleString():''}</td><td class="n">${a.cost?D0(a.cost):''}</td><td class="n">${a.due===0?'Overdue':a.due}</td></tr>`}).join('');
+  $('pg').textContent=`Page ${page+1} of ${pages}`;$('pp').disabled=page===0;$('pn').disabled=page>=pages-1;
+  document.querySelectorAll('#tbl th').forEach(th=>{th.textContent=th.textContent.replace(/ [▲▼]$/,'')+(th.dataset.s===sort.k?(sort.d>0?' ▲':' ▼'):'')});
+}
+
+/* ---------- Render ---------- */
+function render(){
+  FC=forecast();
+  for(const f of SYS)SIMS[f]=sim(f,S.f[f],FC.nom[f]);
+  const g=S.g,fd=S.g.fund,p=S.f[fd],rows=SIMS[fd],has=A.length>0;
+  const val=SYS.reduce((t,s)=>t+FC.val[s],0),back=SYS.reduce((t,s)=>t+FC.back[s],0);
+  const nomTot=SYS.reduce((t,s)=>t+FC.nom[s].reduce((a,b)=>a+b,0),0),realTot=SYS.reduce((t,s)=>t+FC.real[s].reduce((a,b)=>a+b,0),0);
+  const finS=SYS.filter(s=>hasFin(S.f[s])),capNow=finS.reduce((t,s)=>t+Math.max(0,n0(S.f[s].rev)-n0(S.f[s].om)-n0(S.f[s].debt0)),0);
+  $('h1').textContent=!has?'Load your assets to build the renewal plan':!val?'Add replacement costs to your assets to size the renewal plan':finS.length?`Renewals need about ${M(realTot/N)} a year, ${(realTot/N/Math.max(capNow,1)).toFixed(1)} times what rates and levies fund today`:`Renewals need about ${M(realTot/N)} a year in today's dollars`;
+  $('h-note').textContent=!has?'This version starts empty. Load asset layers under Load data, then enter each service\u2019s finances under Funding.':finS.length<3?`Enter finances for ${SYS.filter(s=>!finS.includes(s)).join(', ').replace(/, ([^,]*)$/,' and $1')} under Funding to complete the plan.`:'Costs in today\u2019s dollars unless a chart says otherwise.';
+  $('k-val').textContent=has?M(val):'—';$('k-back').textContent=has?M(back):'—';$('k-30').textContent=has?M(nomTot):'—';$('k-cap').textContent=finS.length?M(capNow):'—';
+
+  // forecast
+  const fc=g.real?FC.real:FC.nom;
+  $('ffigs').innerHTML=[[M((g.real?realTot:nomTot)),'Total over 30 years'],[M((g.real?realTot:nomTot)/N),'Average a year'],[M(back),'Past due today']].map(([v,l],i)=>`<div${i===2?' class="hl"':''}><b>${has?v:'—'}</b><span>${l}</span></div>`).join('');
+  chart($('ch-fc'),{x:YEARS,st:SYS.map(s=>({n:s,c:SC[s],v:fc[s]})),ln:finS.length?[{n:'Capital funded today',c:'var(--acc)',v:YEARS.map(()=>capNow)}]:[],f:M,h:320,extra:i=>`<div class="tr"><b>Total</b><b>${M(SYS.reduce((t,s)=>t+fc[s][i],0))}</b></div>`});
+  const dec=[0,1,2].map(d=>SYS.map(s=>fc[s].slice(d*10,d*10+10).reduce((a,b)=>a+b,0)));const dm=Math.max(...dec.map(d=>d[0]+d[1]+d[2]))||1;
+  $('decades').innerHTML=dec.map((d,i)=>`<div class="r"><span>${YEARS[i*10]}–${YEARS[i*10+9]}</span><span class="t" style="display:flex;height:18px">${SYS.map((s,j)=>`<i style="width:${(d[j]/dm*100).toFixed(1)}%;background:${SC[s]}"></i>`).join('')}</span><span class="v">${M(d[0]+d[1]+d[2])}</span></div>`).join('');
+
+  // funding
+  const fin=hasFin(p),rd=fd==='Roads';
+  if(!fin)$('status').innerHTML=`<span class="need">Enter ${fd.toLowerCase()} revenue, operating cost and reserve under ${esc(fd)} finances to test this plan.</span>`;
+  else{const fails=rows.filter((r,i)=>i>=2&&r.R<r.target),dfail=rows.filter((r,i)=>i>=2&&r.dscr<1.25),minR=rows.reduce((a,r)=>r.R<a.R?r:a,rows[0]),peak=Math.max(...rows.map(r=>r.out));
+    $('status').innerHTML=`<span class="${fails.length?'bad':'ok'}">${fails.length?`Reserve below minimum in ${fails.length} years, first in ${fails[0].y}`:'Reserve stays above minimum'}</span><span class="${dfail.length?'bad':'ok'}">${dfail.length?`Debt coverage under 1.25 from ${dfail[0].y}`:'Debt coverage at least 1.25'}</span><span>Lowest reserve ${M(minR.R)} in ${minR.y}</span><span>Peak debt ${M(peak)}</span>`}
+  $('fund-h').textContent=`${fd}: how capital is paid for, and the reserve it leaves`;
+  chart($('ch-fund'),{x:YEARS,st:[{n:'Rates and reserves',c:'var(--cash)',v:rows.map(r=>r.cash)},{n:'Development money',c:'var(--sewer)',v:rows.map(r=>r.dev)},{n:'Grants',c:'var(--grant)',v:rows.map(r=>r.grant)},{n:'Loans and bonds',c:'var(--acc)',v:rows.map(r=>r.borrow)}],ln:fin?[{n:'Reserve balance',c:'var(--ink)',v:rows.map(r=>r.R)},{n:'Minimum reserve',c:'var(--mute)',d:1,v:rows.map(r=>r.target)}]:[],f:M,h:320});
+  const T=rows.tot,capT=rows.reduce((t,r)=>t+r.cap,0),parts=[['Rates and reserves','var(--cash)',T.cash],...SRC.filter(x=>x.svc.includes(fd)&&x.k!=='rev'&&x.k!=='hur'&&T[x.id]>0).map(x=>[x.n,x.k==='grant'?'var(--grant)':x.k==='loan'?'var(--acc)':'var(--sewer)',T[x.id]])];
+  const revs=SRC.filter(x=>x.svc.includes(fd)&&(x.k==='rev'||x.k==='hur')&&T[x.id]>0);
+  $('srcsum').innerHTML=!capT?'<p class="small">Capital needs appear here once assets with replacement costs are loaded.</p>':parts.map(([l,c,v])=>`<div class="r" style="grid-template-columns:13em minmax(0,1fr) 4.2em"><span>${esc(l)}</span><span class="t"><i style="width:${(v/capT*100).toFixed(1)}%;background:${c}"></i></span><span class="v">${M(v)}</span></div>`).join('')+(revs.length?`<p class="small">Added to revenue over 30 years: ${revs.map(x=>esc(x.n)+' '+M(T[x.id])).join(', ')}.</p>`:'');
+  const KY=[0,1,2,4,9,14,19,29];
+  $('ftbl').innerHTML=`<thead><tr><th>Year</th><th class="n">Increase</th><th class="n">${rd?'Levy per household':'Typical bill'}</th><th class="n">Capital</th><th class="n">Grants</th><th class="n">Borrowed</th><th class="n">Reserve</th><th class="n">Minimum</th><th class="n">Coverage</th></tr></thead><tbody>`+KY.map(i=>{const r=rows[i];return `<tr><td>${r.y}</td><td class="n">${pc(r.inc*100,2)}</td><td class="n">${r.res?(rd?D0(r.res)+'/yr':D(r.bill)+'/mo'):'—'}</td><td class="n">${M(r.cap)}</td><td class="n">${M(r.grant)}</td><td class="n">${M(r.borrow)}</td><td class="n"${fin&&r.R<r.target?' style="color:var(--c5);font-weight:700"':''}>${fin?M(r.R):'—'}</td><td class="n">${fin?M(r.target):'—'}</td><td class="n">${!fin?'—':isFinite(r.dscr)?r.dscr.toFixed(2):'no debt'}</td></tr>`}).join('')+'</tbody>';
+  const sv=solve(fd);
+  $('solve-msg').textContent=!fin?'Once this service\u2019s finances are entered, this finds the smallest rate or levy increase that keeps reserves and debt coverage on target.':sv==null?`Even 30% a year in years 1 to 5 does not keep ${fd.toLowerCase()} reserves and debt coverage on target. Try more funding sources, a longer catch-up or a higher later increase.`:`Smallest increase in years 1 to 5 that keeps reserves above the minimum and debt coverage at 1.25 or better: ${pc(sv,2)} a year.`;
+  $('solve').disabled=sv==null||Math.abs(sv-p.r1)<1e-9;$('solve').dataset.v=sv??'';
+  savedTable();
+
+  // rates
+  $('rate-intro').textContent=rd?'Roads are paid from a property tax levy, so the cost to a household is its share of the levy.':'Bills split into a fixed monthly charge and a charge per cubic metre used. A higher fixed share steadies revenue but raises bills for low users.';
+  $('ctl-rates').style.display=rd?'none':'';
+  const RY=[0,4,9,19,29],cr=n0(p.cust)>0&&n0(p.res)>0;
+  $('rt-h').textContent=rd?'Road levy per household':`${fd} rate structure`;
+  if(!cr||!fin){$('rtbl').innerHTML=`<tbody><tr><td class="small">Enter revenue, households served and the share of revenue from households under ${esc(fd)} finances to see ${rd?'the levy per household':'bills'}.</td></tr></tbody>`;$('ub-wrap').style.display='none'}
+  else if(rd){$('rtbl').innerHTML=`<thead><tr><th>Year</th><th class="n">Levy per household</th><th class="n">Monthly equivalent</th></tr></thead><tbody>`+RY.map(i=>`<tr><td>${rows[i].y}</td><td class="n">${D0(rows[i].res)}</td><td class="n">${D(rows[i].bill)}</td></tr>`).join('')+'</tbody>';$('ub-wrap').style.display='none'}
+  else{const fx=p.fixed!=null&&p.fixed!=='',us=n0(p.use)>0;
+    $('rtbl').innerHTML=`<thead><tr><th>Year</th><th class="n">Fixed charge /mo</th><th class="n">Per m³</th><th class="n">Typical bill /mo</th><th class="n">Per year</th></tr></thead><tbody>`+RY.map(i=>{const r=rows[i],fc=r.bill*n0(p.fixed)/100,vr=us?r.bill*(1-n0(p.fixed)/100)/n0(p.use):0;return `<tr><td>${r.y}</td><td class="n">${fx?D(fc):'—'}</td><td class="n">${fx&&us?D(vr):'—'}</td><td class="n">${D(r.bill)}</td><td class="n">${D0(r.bill*12)}</td></tr>`}).join('')+'</tbody>';
+    $('ub-wrap').style.display=fx&&us?'':'none';
+    if(fx&&us){const r=rows[4],fc=r.bill*n0(p.fixed)/100,vr=r.bill*(1-n0(p.fixed)/100)/n0(p.use),U=[[Math.max(1,Math.round(n0(p.use)*.45)),'Low use'],[n0(p.use),'Typical'],[Math.round(n0(p.use)*2),'High use']],b=U.map(([u])=>fc+vr*u),mx=Math.max(...b)||1;
+      $('ub-h').textContent=`Monthly bill by household use, ${r.y}`;
+      $('ub').innerHTML=U.map(([u,l],i)=>`<div class="r"><span>${l}, ${u} m³</span><span class="t"><i style="width:${(b[i]/mx*100).toFixed(1)}%;background:${SC[fd]}"></i></span><span class="v">${D(b[i])}</span></div>`).join('')}}
+  const base=n0(g.basis==='low'?g.low:g.mhi),inc=YEARS.map((_,i)=>base*(1+n0(g.incG)/100)**(i+1));
+  const sh=SYS.map(s=>SIMS[s].map((r,i)=>base?r.res/inc[i]*100:0)),tot=YEARS.map((_,i)=>sh[0][i]+sh[1][i]+sh[2][i]),over=YEARS.filter((_,i)=>tot[i]>g.bench);
+  chart($('ch-aff'),{x:YEARS,st:SYS.map((s,j)=>({n:s,c:SC[s],v:sh[j]})),ln:[{n:'Benchmark',c:'var(--mute)',d:1,v:YEARS.map(()=>g.bench)}],f:v=>pc(v),tf:v=>pc(v,2),h:260,extra:i=>`<div class="tr"><b>Total</b><b>${pc(tot[i],2)}</b></div>`});
+  $('aff-note').textContent=!base?`Enter ${g.basis==='low'?'a lower-income':'the median'} household income under Economy and household income to see affordability.`:`${g.basis==='low'?'Lower-income':'Median'} household, ${YEARS[0]}: ${pc(tot[0],2)} of income on the services with finances entered. `+(over.length?`Above the ${pc(g.bench)} benchmark from ${over[0]}.`:`Stays under the ${pc(g.bench)} benchmark for all 30 years.`);
+
+  // assets
+  $('dist').innerHTML=dist();$('sel').innerHTML=selHTML();recolor();table();
+}
+
+function savedTable(){
+  const L=S.saved;
+  $('stbl').innerHTML=L.length?`<thead><tr><th>Scenario</th><th>Service</th><th class="n">Years 1–5</th><th class="n">Years 6–30</th><th class="n">Grants</th><th class="n">Borrowed</th><th class="n">Bill or levy, ${YEARS[9]}</th><th class="n">Lowest reserve</th><th class="n">Peak debt</th><th>On target</th><th></th></tr></thead><tbody>`+L.map((s,i)=>`<tr><td>${esc(s.name)}</td><td>${esc(s.fund)}</td><td class="n">${pc(s.r1,2)}</td><td class="n">${pc(s.r2,2)}</td><td class="n">${esc(s.gr)}</td><td class="n">${esc(s.debt)}</td><td class="n">${esc(s.bill)}</td><td class="n">${M(s.minR)}</td><td class="n">${M(s.peak)}</td><td>${s.ok?'Yes':'No'}</td><td><button data-del="${i}" aria-label="Delete scenario">Delete</button> <button data-load="${i}">Load</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td class="small">Saved scenarios appear here side by side. Results are as they were when saved.</td></tr></tbody>';
+}
+
+/* ---------- State, undo, storage ---------- */
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function commit(){if(last)hist.push(last);if(hist.length>60)hist.shift();last=JSON.stringify(S);save()}
+const stored=()=>{try{return JSON.parse(localStorage.getItem(DKEY)||'null')||[]}catch(e){return[]}};
+function parse(txt){
+  const j=JSON.parse(txt);let fs;
+  const cv=g=>!g?null:g.type==='LineString'?{paths:[g.coordinates]}:g.type==='MultiLineString'?{paths:g.coordinates}:g.type==='Point'?{x:g.coordinates[0],y:g.coordinates[1]}:g.type==='MultiPoint'?{x:g.coordinates[0][0],y:g.coordinates[0][1]}:null;
+  if(j.type==='FeatureCollection')fs=j.features.map(f=>({attributes:f.properties||{},geometry:cv(f.geometry)}));
+  else if(Array.isArray(j.features))fs=j.features;else if(Array.isArray(j))fs=j;else throw new Error('no features found');
+  return fs.filter(f=>f&&f.geometry);
+}
+function merge(s){
+  const b=DEF();if(!s||s.v!==2)return b;
+  const f={};for(const k of SYS){const d=b.f[k],o=s.f?.[k]||{},src={};for(const id in d.src)src[id]={...d.src[id],...(o.src?.[id]||{})};f[k]={...d,...o,src}}
+  return {...b,...s,g:{...b.g,...s.g,lay:{...b.g.lay,...(s.g||{}).lay}},f,fm:{...b.fm,...s.fm},saved:s.saved||[]};
+}
+
+function start(d){
+  try{S=merge(d&&d.v===2?d:JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){S=DEF()}
+  $('ctl-forecast').innerHTML=ctlHTML(CTL.forecast);$('ctl-funding').innerHTML=ctlHTML(CTL.funding);$('ctl-afford').innerHTML=ctlHTML(CTL.afford);
+  $('ctl-base').innerHTML=numHTML(NUM.base);$('ctl-econ').innerHTML=numHTML(NUM.econ);$('ctl-rates').innerHTML=numHTML(NUM.rates);
+  $('layers').innerHTML=SYS.map(s=>`<label><input type="checkbox" value="${s}" data-l="1"><i style="background:${SC[s]}"></i>${s}</label>`).join('');
+  $('ftabs').innerHTML=SYS.map(s=>`<button role="tab" data-f="${s}">${s}</button>`).join('');
+  $('fm').innerHTML=Object.keys(FIELDS).map(k=>`<label class="f" for="fm-${k}">${FL[k]}<input type="text" id="fm-${k}" data-fm="${k}"></label>`).join('');
+  $('qurl').textContent=LAYER_URL+'/query?where=1%3D1&outFields=*&outSR=4326&returnGeometry=true&f=json';
+  $('rec').textContent=JSON.stringify({attributes:{ASSETID:'text',SYSTEM:'Water, Sewer or Roads',ASSET_TYPE:'e.g. Water main, Lift station',MATERIAL:'e.g. Cast iron, PVC, Asphalt',SIZE:'diameter in mm, or road width in m',INSTALL_YEAR:'year or ArcGIS date',CONDITION:'1 (very good) to 5 (very poor)',LENGTH_M:'metres; worked out from the line if blank',REPL_COST:'replacement cost in today\u2019s dollars',ZONE:'text',USEFUL_LIFE:'years; from material if blank'},geometry:{paths:[[['longitude','latitude'],['longitude','latitude']]]}},null,2);
+  A=stored().map(norm).filter(Boolean);
+  sync();last=JSON.stringify(S);render();buildMap();
+
+  const ro=new ResizeObserver(es=>{for(const e of es){const el=e.target;if(Math.abs((el._w||0)-el.clientWidth)<2)continue;if(el.id==='map')buildMap();else if(el._o)chart(el,el._o)}});
+  ['map','ch-fc','ch-fund','ch-aff'].forEach(id=>ro.observe($(id)));
+
+  document.addEventListener('input',e=>{const t=e.target;
+    if(t.dataset.k){const [sc,k]=t.dataset.k.split('.'),o=obj(sc);if(t.type==='checkbox')o[k]=t.checked;else if(t.tagName==='SELECT')o[k]=t.value;else if(t.type==='number'&&t.value==='')o[k]=null;else{const v=parseFloat(t.value);if(!isFinite(v))return;o[k]=v}sync();render()}
+    else if(t.dataset.s){const [id,p]=t.dataset.s.split('.'),o=S.f[S.g.fund].src[id];if(t.type==='checkbox')o[p]=t.checked?1:0;else if(t.value==='')o[p]=null;else{const v=parseFloat(t.value);if(!isFinite(v))return;o[p]=v}syncSrc();render()}
+    else if(t.dataset.l){S.g.lay[t.value]=t.checked;render()}
+    else if(t.dataset.fm){S.fm[t.dataset.fm]=t.value.trim()}
+    else if(['q','fsys','fcond'].includes(t.id)){page=0;table()}});
+  document.addEventListener('change',e=>{const t=e.target;if(t.dataset.k||t.dataset.l||t.dataset.fm||t.dataset.s)commit()});
+  document.addEventListener('click',e=>{const b=e.target.closest('button,th[data-s],tr[data-i]');if(!b)return;
+    if(b.dataset.f){S.g.fund=b.dataset.f;commit();sync();render()}
+    else if(b.id==='solve'&&b.dataset.v!==''){S.f[S.g.fund].r1=+b.dataset.v;commit();sync();render()}
+    else if(b.id==='undo'){if(hist.length){S=JSON.parse(hist.pop());last=JSON.stringify(S);save();sync();render()}}
+    else if(b.id==='reset'){const sv=S.saved,fm=S.fm;S=DEF();S.saved=sv;S.fm=fm;commit();sync();render()}
+    else if(b.id==='save'){const fd=S.g.fund,p=S.f[fd],r=SIMS[fd],i=9,ct=r.reduce((t,x)=>t+x.cap,0)||1;S.saved.push({name:$('sname').value.trim()||`${fd} scenario ${S.saved.length+1}`,fund:fd,params:JSON.parse(JSON.stringify(p)),r1:p.r1,r2:p.r2,gr:pc(r.reduce((t,x)=>t+x.grant,0)/ct*100,0),debt:pc(r.reduce((t,x)=>t+x.borrow,0)/ct*100,0),bill:r[i].res?(fd==='Roads'?D0(r[i].res)+'/yr':D(r[i].bill)+'/mo'):'—',minR:Math.min(...r.map(x=>x.R)),peak:Math.max(...r.map(x=>x.out)),ok:hasFin(p)&&ok(r)});$('sname').value='';commit();savedTable()}
+    else if(b.dataset.del!=null){S.saved.splice(+b.dataset.del,1);commit();savedTable()}
+    else if(b.dataset.load!=null){const s=S.saved[+b.dataset.load];if(s.params){S.g.fund=s.fund;S.f[s.fund]=merge({v:2,f:{[s.fund]:s.params}}).f[s.fund];commit();sync();render()}}
+    else if(b.dataset.s&&b.tagName==='TH'){sort=sort.k===b.dataset.s?{k:sort.k,d:-sort.d}:{k:b.dataset.s,d:1};table()}
+    else if(b.dataset.i!=null&&b.tagName==='TR'){sel=+b.dataset.i;$('sel').innerHTML=selHTML();recolor();$('map').scrollIntoView({block:'nearest'})}
+    else if(b.id==='pp'){page--;table()}else if(b.id==='pn'){page++;table()}
+    else if(b.id==='zin'||b.id==='zout'){const m=$('map');zoomAt(m.clientWidth/2,m.clientHeight/2,b.id==='zin'?1.5:1/1.5)}
+    else if(b.id==='zre'){V={k:1,x:0,y:0};view()}
+    else if(b.id==='copy'){navigator.clipboard.writeText($('qurl').textContent).then(()=>$('copied').textContent='Copied',()=>$('copied').textContent='Copy blocked here; select the text below instead')}
+    else if(b.id==='load-new'||b.id==='load-add'){try{const fs=parse($('paste').value),na=fs.map(norm).filter(Boolean);if(!na.length)throw new Error('no usable features');
+        const raw=b.id==='load-add'?stored().concat(fs):fs;A=b.id==='load-add'?A.concat(na):na;
+        let kept=true;try{localStorage.setItem(DKEY,JSON.stringify(raw))}catch(_){kept=false}
+        const nc=na.filter(a=>!a.cost).length;sel=-1;V={k:1,x:0,y:0};$('paste').value='';
+        $('lmsg').textContent=`Loaded ${na.length} assets. ${A.length} in the inventory now.`+(nc?` ${nc} have no replacement cost.`:'')+(kept?'':' Too large to keep in this browser; it will need loading again next visit.');render();buildMap()}catch(err){$('lmsg').textContent='Could not read that: '+err.message}}
+    else if(b.id==='load-clear'){try{localStorage.removeItem(DKEY)}catch(_){}A=[];sel=-1;V={k:1,x:0,y:0};$('lmsg').textContent='Inventory cleared.';render();buildMap()}
+  });
+  addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('undo').click()}});
+
+  const map=$('map');
+  map.addEventListener('wheel',e=>{if(!A.length)return;e.preventDefault();const r=map.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,e.deltaY<0?1.25:1/1.25)},{passive:false});
+  map.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vx:V.x,vy:V.y,m:false,id:e.pointerId}});
+  map.addEventListener('pointermove',e=>{
+    if(drag&&V.k>1&&e.buttons){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.m&&Math.hypot(dx,dy)>4){drag.m=true;try{map.setPointerCapture(drag.id)}catch(_){}}if(drag.m){V.x=drag.vx+dx;V.y=drag.vy+dy;view();hideTip();return}}
+    const t=e.target.closest('[data-i]');if(!t){hideTip();return}const a=A[+t.dataset.i];
+    showTip(e,`<b>${esc(a.id)}</b>${esc(a.type)} · ${esc(a.mat)}<br>Installed ${a.noYr?'year not recorded':a.yr} · ${CN[a.cond]}<br>${a.cost?D0(a.cost):'No cost recorded'} · due ${a.due===0?'now':a.due}`)});
+  map.addEventListener('pointerup',e=>{const m=drag&&drag.m;drag=null;if(m)return;const t=e.target.closest('[data-i]');if(t){sel=+t.dataset.i;$('sel').innerHTML=selHTML();recolor()}});
+  map.addEventListener('pointerleave',hideTip);
+
+  addEventListener('claude:export',e=>e.detail.setRows('#tbl',rowsF().map(i=>{const a=A[i];return{'Asset ID':a.id,System:a.sys,Type:a.type,Material:a.mat,Size:a.size||'',Installed:a.noYr?'':a.yr,Condition:CN[a.cond],'Length (m)':Math.round(a.len),'Replacement cost':Math.round(a.cost),Due:a.due===0?'Overdue':a.due,Zone:a.zone}})));
+}
+
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
